@@ -58,22 +58,26 @@ if errorlevel 1 (
 
 set "TREE=%PROJECT_ROOT%\build\x64-release"
 
+:: Pick the Visual Studio, load its x64 tools and point vcpkg at the same install, so this
+:: project, dynamic-neural-field-composer and their vcpkg ports are all compiled by one
+:: toolset. See vs-env.bat for how it is chosen: VS_INSTALL_PATH, VS_VERSION, a developer
+:: prompt, the existing tree, or the newest install. It runs before the generator reset
+:: below, which deletes the cache it reads the tree's install from.
+call "%PROJECT_ROOT%\vs-env.bat" "%TREE%"
+if errorlevel 1 exit /b 1
+set "TOOLCHAIN=!VCToolsInstallDir!"
+
 :: A tree configured by the earlier Visual Studio generator is reconfigured for Ninja.
 :: Only CMake's own files go; vcpkg_installed stays, so the dependencies are not rebuilt
 :: unless the compiler changed.
 call :reset_if_other_generator "%TREE%"
 
-:: Pick the Visual Studio, load its x64 tools and point vcpkg at the same install, so this
-:: project, dynamic-neural-field-composer and their vcpkg ports are all compiled by one
-:: toolset. See vs-env.bat for how it is chosen: VS_INSTALL_PATH, VS_VERSION, a developer
-:: prompt, the existing tree, or the newest install.
-call "%PROJECT_ROOT%\vs-env.bat" "%TREE%"
-if errorlevel 1 exit /b 1
-
 :: dynamic-neural-field-composer is built from source at the commit in dnfc-ref.txt and
 :: against this project's vcpkg.json (VCPKG_MANIFEST_DIR), so it links the same
 :: dependency versions. CMakeLists.txt finds it in deps\dnfc-install. The install is
-:: stamped with the ref and a hash of the manifest, so changing either one rebuilds it.
+:: stamped with the ref and a hash of the manifest, and records the toolset that built it
+:: in .toolchain, so changing any of them rebuilds it. TOOLCHAIN is only read through
+:: !TOOLCHAIN!: it is usually under "Program Files (x86)", whose ")" would end a block.
 set DNFC_SRC=%DEPS_DIR%\dynamic-neural-field-composer
 set DNFC_INSTALL=%DEPS_DIR%\dnfc-install
 set "DNFC_REF="
@@ -84,9 +88,14 @@ set "DNFC_STAMP=%DNFC_REF% %MANIFEST_HASH%"
 
 if exist "%DNFC_INSTALL%" (
     set "REVISION="
+    set "BUILT_WITH="
     if exist "%DNFC_INSTALL%\.revision" set /p REVISION=<"%DNFC_INSTALL%\.revision"
+    if exist "%DNFC_INSTALL%\.toolchain" set /p BUILT_WITH=<"%DNFC_INSTALL%\.toolchain"
     if not "!REVISION!"=="%DNFC_STAMP%" (
         echo dnfc-install was built from a different revision or dependency set, rebuilding.
+        rmdir /s /q "%DNFC_INSTALL%"
+    ) else if /i not "!BUILT_WITH!"=="!TOOLCHAIN!" (
+        echo dnfc-install was built with another Visual Studio toolset, rebuilding.
         rmdir /s /q "%DNFC_INSTALL%"
     )
 )
@@ -125,6 +134,7 @@ if errorlevel 1 ( echo ERROR: dynamic-neural-field-composer build failed. & exit
 cmake --install "%DNFC_SRC%\build" --config Release
 if errorlevel 1 ( echo ERROR: dynamic-neural-field-composer install failed. & exit /b 1 )
 >"%DNFC_INSTALL%\.revision" echo %DNFC_STAMP%
+>"%DNFC_INSTALL%\.toolchain" echo(!TOOLCHAIN!
 exit /b 0
 
 :reset_if_other_generator
