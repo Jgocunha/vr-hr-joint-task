@@ -92,7 +92,7 @@ The project uses a dynamic neural field (DNF) architecture with four primary fie
    ```
    - Set the `VCPKG_ROOT` environment variable to point to your vcpkg directory
 
-3. **Visual Studio 2019/2022** with C++ development tools
+3. **Visual Studio 2022 or newer** (or its Build Tools) with the "Desktop development with C++" workload, including the "C++ CMake tools for Windows" component
 
 #### Required Libraries
 
@@ -153,6 +153,12 @@ older.
    - Configure CMake, which installs the vcpkg packages from `vcpkg.json` (first run only)
    - Compile the project
    - Generate the executable
+
+   It uses the newest Visual Studio with the C++ x64 tools, and has vcpkg build the
+   dependencies with that same install. To use another one, set `VS_VERSION` (`17` for
+   Visual Studio 2022, `18` for Visual Studio 2026) or `VS_INSTALL_PATH` (an installation
+   folder) first, or run it from an x64 developer prompt. A build tree keeps the install it
+   was configured with; delete `build\x64-release` to switch.
 ---
 
 ## Running the Experiment
